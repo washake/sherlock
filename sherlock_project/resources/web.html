@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sherlock 本地搜索</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1c1915;
+      --muted: #6b645c;
+      --line: #e4ddd4;
+      --paper: #f7f4ef;
+      --card: #fffdf9;
+      --accent: #9a3412;
+      --accent-ink: #fff7ed;
+      --found: #166534;
+      --miss: #78716c;
+      --warn: #9a3412;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 15px/1.5 "Iowan Old Style", "Palatino Linotype", Palatino, "Songti SC", serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    header, main { width: min(1080px, calc(100% - 32px)); margin: 0 auto; }
+    header { padding: 28px 0 8px; }
+    h1 { font-size: 32px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.03em; }
+    .lede { margin: 0; color: var(--muted); max-width: 68ch; }
+    main { display: grid; grid-template-columns: 320px 1fr; gap: 20px; padding: 20px 0 48px; }
+    section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    h2 { font-size: 16px; margin: 0 0 12px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+    input[type="text"], input[type="number"], textarea, select {
+      width: 100%;
+      font: inherit;
+      color: var(--ink);
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    textarea { min-height: 74px; resize: vertical; }
+    .check { display: flex; gap: 8px; align-items: flex-start; color: var(--ink); margin: 10px 0; }
+    .check input { margin-top: 4px; }
+    button {
+      font: inherit;
+      border: 0;
+      border-radius: 999px;
+      padding: 9px 14px;
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); color: var(--accent-ink); width: 100%; margin-top: 12px; }
+    button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .site-tools { display: flex; gap: 8px; margin: 8px 0; }
+    #site-filter { margin-bottom: 8px; }
+    #site-list {
+      max-height: 280px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px;
+      display: none;
+    }
+    #site-list.open { display: block; }
+    .site-item { display: flex; gap: 8px; align-items: center; padding: 3px 0; font-size: 14px; }
+    .tag {
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      border-radius: 999px;
+      padding: 1px 6px;
+      background: #ffedd5;
+      color: #9a3412;
+    }
+    .note { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+    #status { min-height: 1.4em; white-space: pre-wrap; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: 12px; color: var(--muted); font-weight: 600; }
+    a { color: var(--accent); }
+    .claimed { color: var(--found); font-weight: 600; }
+    .other { color: var(--miss); }
+    .group { margin-top: 18px; }
+    .group h3 { margin: 0 0 6px; font-size: 18px; }
+    @media (max-width: 800px) {
+      main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Sherlock</h1>
+    <p class="lede">在本机搜索用户名。请求从这台电脑的网络出口发出；代理留空就是直接访问。页面只监听 127.0.0.1。</p>
+  </header>
+  <main>
+    <section>
+      <h2>搜索</h2>
+      <label for="usernames">用户名，一行一个。可以用 user{?}name 同时试下划线、连字符和点</label>
+      <textarea id="usernames" placeholder="例如&#10;some_user"></textarea>
+      <label for="timeout">每个站点的超时（秒）</label>
+      <input id="timeout" type="number" min="3" max="60" value="15">
+      <label for="proxy">代理，可留空</label>
+      <input id="proxy" type="text" placeholder="socks5://127.0.0.1:1080" autocomplete="off">
+      <label for="scope">搜索范围</label>
+      <select id="scope">
+        <option value="china">只搜中国网站清单</option>
+        <option value="all">本地全部网站</option>
+        <option value="pick">只搜勾选的网站</option>
+      </select>
+      <div class="site-tools">
+        <button class="ghost" type="button" id="select-visible">全选当前</button>
+        <button class="ghost" type="button" id="clear-visible">清空</button>
+      </div>
+      <input id="site-filter" type="text" placeholder="筛选站点名">
+      <div id="site-list"></div>
+      <label class="check"><input id="nsfw" type="checkbox">包含 NSFW 站点</label>
+      <label class="check"><input id="show-all" type="checkbox">也显示没找到和出错的站点</label>
+      <label class="check"><input id="skip-exclusions" type="checkbox" checked>不拉取上游排除列表</label>
+      <button class="primary" id="search" type="button">开始搜索</button>
+      <p class="note" id="scope-note"></p>
+    </section>
+    <section>
+      <h2>结果</h2>
+      <div class="row">
+        <button class="ghost" id="sync" type="button">对比上游清单</button>
+        <button class="ghost" id="update" type="button">把上游写回本地</button>
+      </div>
+      <p id="status" class="note">还没有搜索。</p>
+      <div id="results"></div>
+    </section>
+  </main>
+  <script>
+    const sitesEl = document.querySelector("#site-list");
+    const scopeEl = document.querySelector("#scope");
+    const filterEl = document.querySelector("#site-filter");
+    const statusEl = document.querySelector("#status");
+    const resultsEl = document.querySelector("#results");
+    const scopeNote = document.querySelector("#scope-note");
+    let catalog = [];
+
+    function visibleSites() {
+      const query = filterEl.value.trim().toLowerCase();
+      return catalog.filter((site) => {
+        if (scopeEl.value === "china" && !site.china) return false;
+        if (!document.querySelector("#nsfw").checked && site.nsfw) return false;
+        if (query && !site.name.toLowerCase().includes(query)) return false;
+        return true;
+      });
+    }
+
+    function renderSites() {
+      const picking = scopeEl.value === "pick";
+      sitesEl.classList.toggle("open", picking);
+      const previous = new Set(
+        [...sitesEl.querySelectorAll("input:checked")].map((input) => input.value)
+      );
+      sitesEl.innerHTML = "";
+      for (const site of visibleSites()) {
+        const row = document.createElement("label");
+        row.className = "site-item";
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.value = site.name;
+        box.checked = previous.has(site.name);
+        row.append(box, document.createTextNode(site.name));
+        if (site.china) {
+          const tag = document.createElement("span");
+          tag.className = "tag";
+          tag.textContent = "中国";
+          row.append(tag);
+        }
+        sitesEl.append(row);
+      }
+      updateNote();
+    }
+
+    function updateNote() {
+      if (scopeEl.value === "china") {
+        const count = catalog.filter((site) => site.china && (document.querySelector("#nsfw").checked || !site.nsfw)).length;
+        scopeNote.textContent = `将搜索 ${count} 个中国站点。`;
+      } else if (scopeEl.value === "all") {
+        const count = catalog.filter((site) => document.querySelector("#nsfw").checked || !site.nsfw).length;
+        scopeNote.textContent = `将搜索本地全部 ${count} 个站点。这会向很多网站发出请求。`;
+      } else {
+        const count = sitesEl.querySelectorAll("input:checked").length;
+        scopeNote.textContent = `已勾选 ${count} 个站点。`;
+      }
+    }
+
+    async function post(url, body) {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (!response.ok || data.ok === false) {
+        throw new Error(data.error || "请求失败");
+      }
+      return data;
+    }
+
+    function renderResults(data) {
+      resultsEl.innerHTML = "";
+      for (const group of data.groups) {
+        const block = document.createElement("div");
+        block.className = "group";
+        const title = document.createElement("h3");
+        const found = group.rows.filter((row) => row.status === "Claimed").length;
+        title.textContent = `${group.username}：检查 ${group.checked}，找到 ${found}`;
+        block.append(title);
+        if (!group.rows.length) {
+          const empty = document.createElement("p");
+          empty.className = "note";
+          empty.textContent = "没有可显示的结果。";
+          block.append(empty);
+        } else {
+          const table = document.createElement("table");
+          table.innerHTML = "<thead><tr><th>状态</th><th>站点</th><th>链接</th><th>耗时</th></tr></thead>";
+          const body = document.createElement("tbody");
+          for (const row of group.rows) {
+            const tr = document.createElement("tr");
+            const status = document.createElement("td");
+            status.textContent = row.label;
+            status.className = row.status === "Claimed" ? "claimed" : "other";
+            const site = document.createElement("td");
+            site.textContent = row.site;
+            const linkCell = document.createElement("td");
+            if (row.url) {
+              const link = document.createElement("a");
+              link.href = row.url;
+              link.target = "_blank";
+              link.rel = "noreferrer";
+              link.textContent = row.url;
+              linkCell.append(link);
+            }
+            const time = document.createElement("td");
+            time.textContent = row.seconds == null ? "" : `${row.seconds}s`;
+            if (row.context) time.title = row.context;
+            tr.append(status, site, linkCell, time);
+            body.append(tr);
+          }
+          table.append(body);
+          block.append(table);
+        }
+        resultsEl.append(block);
+      }
+    }
+
+    document.querySelector("#search").addEventListener("click", async () => {
+      const button = document.querySelector("#search");
+      button.disabled = true;
+      statusEl.textContent = "正在搜索，请等这一轮结束。";
+      resultsEl.innerHTML = "";
+      try {
+        const selected = [...sitesEl.querySelectorAll("input:checked")].map((input) => input.value);
+        const data = await post("/api/search", {
+          usernames: document.querySelector("#usernames").value.split(/\n+/),
+          timeout: Number(document.querySelector("#timeout").value),
+          proxy: document.querySelector("#proxy").value,
+          scope: scopeEl.value,
+          sites: selected,
+          nsfw: document.querySelector("#nsfw").checked,
+          show_all: document.querySelector("#show-all").checked,
+          skip_exclusions: document.querySelector("#skip-exclusions").checked,
+        });
+        statusEl.textContent = `搜索完成，范围 ${data.site_count} 个站点。`;
+        renderResults(data);
+      } catch (error) {
+        statusEl.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    async function sync(update) {
+      if (update && !confirm("用线上清单覆盖本地 data.json？china.json 不会改。")) return;
+      statusEl.textContent = update ? "正在写回本地清单…" : "正在对比上游清单…";
+      try {
+        const data = await post("/api/sync", { update });
+        statusEl.textContent = data.report;
+        if (update) {
+          const fresh = await fetch("/api/sites");
+          const payload = await fresh.json();
+          catalog = payload.sites;
+          renderSites();
+        }
+      } catch (error) {
+        statusEl.textContent = error.message;
+      }
+    }
+
+    document.querySelector("#sync").addEventListener("click", () => sync(false));
+    document.querySelector("#update").addEventListener("click", () => sync(true));
+    scopeEl.addEventListener("change", renderSites);
+    filterEl.addEventListener("input", renderSites);
+    document.querySelector("#nsfw").addEventListener("change", renderSites);
+    sitesEl.addEventListener("change", updateNote);
+    document.querySelector("#select-visible").addEventListener("click", () => {
+      sitesEl.querySelectorAll("input").forEach((input) => { input.checked = true; });
+      updateNote();
+    });
+    document.querySelector("#clear-visible").addEventListener("click", () => {
+      sitesEl.querySelectorAll("input").forEach((input) => { input.checked = false; });
+      updateNote();
+    });
+
+    fetch("/api/sites").then((response) => response.json()).then((payload) => {
+      catalog = payload.sites;
+      renderSites();
+    }).catch(() => {
+      statusEl.textContent = "站点清单没有加载出来。";
+    });
+  </script>
+</body>
+</html>

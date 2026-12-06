@@ -42,6 +42,15 @@ from sherlock_project.result import QueryStatus
 from sherlock_project.result import QueryResult
 from sherlock_project.notify import QueryNotify
 from sherlock_project.notify import QueryNotifyPrint
+from sherlock_project.manifests import (
+    CHINA_MANIFEST_PATH,
+    LOCAL_MANIFEST_PATH,
+    diff_manifests,
+    fetch_remote_manifest,
+    format_manifest_diff,
+    load_manifest,
+    write_local_manifest,
+)
 from sherlock_project.sites import SitesInformation
 from colorama import init
 from argparse import ArgumentTypeError
@@ -650,7 +659,7 @@ def main():
     )
     parser.add_argument(
         "username",
-        nargs="+",
+        nargs="*",
         metavar="USERNAMES",
         action="store",
         help="One or more usernames to check with social networks. Check similar usernames using {?} (replace to '_', '-', '.').",
@@ -669,7 +678,20 @@ def main():
         "-l",
         action="store_true",
         default=False,
-        help="Force the use of the local data.json file.",
+        help="Use the local site lists and skip the upstream exclusion list.",
+    )
+    parser.add_argument(
+        "--sync",
+        action="store_true",
+        default=False,
+        help="Fetch https://data.sherlockproject.xyz and print how it differs from local data.json.",
+    )
+    parser.add_argument(
+        "--update-manifest",
+        action="store_true",
+        dest="update_manifest",
+        default=False,
+        help="Write the upstream site list back to local data.json. Does not change china.json.",
     )
 
     parser.add_argument(
@@ -697,8 +719,30 @@ def main():
 
     args = parser.parse_args()
 
+    if not args.username and not (args.sync or args.update_manifest):
+        parser.error("the following arguments are required: USERNAMES")
+
     # If the user presses CTRL-C, exit gracefully without throwing errors
     signal.signal(signal.SIGINT, handler)
+
+    try:
+        remote_sites = fetch_remote_manifest()
+        local_sites = load_manifest(LOCAL_MANIFEST_PATH)
+        added, removed, changed = diff_manifests(local_sites, remote_sites)
+        print(format_manifest_diff(added, removed, changed, verbose=args.sync))
+        if args.update_manifest:
+            write_local_manifest(remote_sites)
+            print(
+                f"已将上游 {len(remote_sites)} 个站点写回本地 data.json。china.json 未改动。"
+            )
+    except Exception as error:
+        print(f"未能拉取上游清单（{error}）。")
+        if args.update_manifest or not args.username:
+            sys.exit(1)
+        print("继续使用本地清单。")
+
+    if not args.username:
+        return
 
     # Check for newer version of Sherlock. If it exists, let the user know about it
     try:
@@ -738,34 +782,43 @@ def main():
 
     # Create object with all information about sites we are aware of.
     try:
-        if args.local:
-            sites = SitesInformation(
-                os.path.join(os.path.dirname(__file__), "resources/data.json"),
-                honor_exclusions=False,
-            )
-        else:
+        if args.json_file:
             json_file_location = args.json_file
-            if args.json_file:
-                # If --json parameter is a number, interpret it as a pull request number
-                if args.json_file.isnumeric():
-                    pull_number = args.json_file
-                    pull_url = f"https://api.github.com/repos/sherlock-project/sherlock/pulls/{pull_number}"
-                    pull_request_raw = requests.get(pull_url, timeout=10).text
-                    pull_request_json = json_loads(pull_request_raw)
+            # If --json parameter is a number, interpret it as a pull request number
+            if args.json_file.isnumeric():
+                pull_number = args.json_file
+                pull_url = f"https://api.github.com/repos/sherlock-project/sherlock/pulls/{pull_number}"
+                pull_request_raw = requests.get(pull_url, timeout=10).text
+                pull_request_json = json_loads(pull_request_raw)
 
-                    # Check if it's a valid pull request
-                    if "message" in pull_request_json:
-                        print(f"ERROR: Pull request #{pull_number} not found.")
-                        sys.exit(1)
+                # Check if it's a valid pull request
+                if "message" in pull_request_json:
+                    print(f"ERROR: Pull request #{pull_number} not found.")
+                    sys.exit(1)
 
-                    head_commit_sha = pull_request_json["head"]["sha"]
-                    json_file_location = f"https://raw.githubusercontent.com/sherlock-project/sherlock/{head_commit_sha}/sherlock_project/resources/data.json"
+                head_commit_sha = pull_request_json["head"]["sha"]
+                json_file_location = f"https://raw.githubusercontent.com/sherlock-project/sherlock/{head_commit_sha}/sherlock_project/resources/data.json"
 
             sites = SitesInformation(
                 data_file_path=json_file_location,
                 honor_exclusions=not args.ignore_exclusions,
                 do_not_exclude=args.site_list,
             )
+        else:
+            sites = SitesInformation(
+                str(LOCAL_MANIFEST_PATH),
+                honor_exclusions=not args.local and not args.ignore_exclusions,
+                do_not_exclude=args.site_list,
+            )
+            if CHINA_MANIFEST_PATH.is_file():
+                china_sites = SitesInformation(
+                    str(CHINA_MANIFEST_PATH),
+                    honor_exclusions=False,
+                )
+                added_china = sites.add_sites(china_sites)
+                print(f"已合并本地中国网站 {len(added_china)} 个。")
+            else:
+                print(f"未找到中国网站清单：{CHINA_MANIFEST_PATH}")
     except Exception as error:
         print(f"ERROR:  {error}")
         sys.exit(1)

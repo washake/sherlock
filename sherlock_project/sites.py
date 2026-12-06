@@ -259,3 +259,17 @@ class SitesInformation:
         Length of sites object.
         """
         return len(self.sites)
+
+    def add_sites(self, extra: "SitesInformation", override: bool = False) -> list[str]:
+        """Merge another site list into this one.
+
+        Names already present are left unchanged unless override is set.
+        Returns the names that were actually added.
+        """
+        added = []
+        for name, site in extra.sites.items():
+            if override or name not in self.sites:
+                if name not in self.sites:
+                    added.append(name)
+                self.sites[name] = site
+        return added

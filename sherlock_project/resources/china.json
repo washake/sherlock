@@ -1,0 +1,171 @@
+{
+  "$schema": "data.schema.json",
+  "AcFun": {
+    "__comment__": "关键词搜索。命中任意用户即视为存在，不是精确主页。",
+    "errorMsg": "\"totalNum\":0",
+    "errorType": "message",
+    "request_method": "GET",
+    "url": "https://www.acfun.cn/rest/pc-direct/search/user?keyword={}",
+    "urlMain": "https://www.acfun.cn/",
+    "username_claimed": "AcFun"
+  },
+  "Bangumi": {
+    "errorMsg": "/img/bangumi/404.png",
+    "errorType": "message",
+    "request_method": "GET",
+    "url": "https://bgm.tv/user/{}",
+    "urlMain": "https://bgm.tv/",
+    "username_claimed": "sai"
+  },
+  "CNode": {
+    "errorMsg": "用户不存在",
+    "errorType": "message",
+    "request_method": "GET",
+    "url": "https://cnodejs.org/user/{}",
+    "urlMain": "https://cnodejs.org/",
+    "username_claimed": "alsotang"
+  },
+  "InfoQ": {
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://www.infoq.cn/u/{}",
+    "urlMain": "https://www.infoq.cn/",
+    "username_claimed": "infoq"
+  },
+  "LOFTER": {
+    "errorType": "status_code",
+    "regexCheck": "^[A-Za-z0-9-]{1,30}$",
+    "request_method": "GET",
+    "url": "https://{}.lofter.com/",
+    "urlMain": "https://www.lofter.com/",
+    "username_claimed": "chongchong"
+  },
+  "ProcessOn": {
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://www.processon.com/u/{}",
+    "urlMain": "https://www.processon.com/",
+    "username_claimed": "processon"
+  },
+  "PTT": {
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://www.pttweb.cc/user/{}",
+    "urlMain": "https://www.pttweb.cc/",
+    "username_claimed": "SYSOP"
+  },
+  "Ruby China": {
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://ruby-china.org/{}",
+    "urlMain": "https://ruby-china.org/",
+    "username_claimed": "huacnlee"
+  },
+  "V2EX": {
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://www.v2ex.com/member/{}",
+    "urlMain": "https://www.v2ex.com/",
+    "username_claimed": "Livid"
+  },
+  "博客园": {
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://www.cnblogs.com/{}",
+    "urlMain": "https://www.cnblogs.com/",
+    "username_claimed": "dudu"
+  },
+  "斗鱼": {
+    "__comment__": "房间号或房间短号。",
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://www.douyu.com/{}",
+    "urlMain": "https://www.douyu.com/",
+    "username_claimed": "9999"
+  },
+  "豆瓣": {
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://www.douban.com/people/{}",
+    "urlMain": "https://www.douban.com/",
+    "username_claimed": "ahbei"
+  },
+  "虎牙": {
+    "__comment__": "房间短号。不存在时会打开官方直播间。",
+    "errorMsg": "<title>官方直播间--虎牙直播</title>",
+    "errorType": "message",
+    "request_method": "GET",
+    "url": "https://www.huya.com/{}",
+    "urlMain": "https://www.huya.com/",
+    "username_claimed": "lpl"
+  },
+  "简书": {
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://www.jianshu.com/u/{}",
+    "urlMain": "https://www.jianshu.com/",
+    "username_claimed": "yZq3ZV"
+  },
+  "苦力怕论坛": {
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://klpbbs.com/home.php?mod=space&username={}",
+    "urlMain": "https://klpbbs.com/",
+    "username_claimed": "admin"
+  },
+  "痞客邦": {
+    "errorMsg": "<title></title>",
+    "errorType": "message",
+    "regexCheck": "^[A-Za-z0-9-]{1,30}$",
+    "request_method": "GET",
+    "url": "https://{}.pixnet.net/blog",
+    "urlMain": "https://www.pixnet.net/",
+    "username_claimed": "pixnet"
+  },
+  "启智社区": {
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://openi.pcl.ac.cn/{}",
+    "urlMain": "https://openi.pcl.ac.cn/",
+    "username_claimed": "OpenI"
+  },
+  "网易云音乐": {
+    "__comment__": "按昵称查用户 id。空 nicknames 对象表示没有这个昵称。",
+    "errorMsg": "\"nicknames\":{}",
+    "errorType": "message",
+    "request_method": "GET",
+    "url": "https://music.163.com/api/user/getUserIds?nicknames={}",
+    "urlMain": "https://music.163.com/",
+    "username_claimed": "网易云音乐"
+  },
+  "小众软件": {
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://meta.appinn.net/u/{}",
+    "urlProbe": "https://meta.appinn.net/u/{}.json",
+    "urlMain": "https://meta.appinn.net/",
+    "username_claimed": "system"
+  },
+  "新浪博客": {
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://blog.sina.com.cn/{}",
+    "urlMain": "https://blog.sina.com.cn/",
+    "username_claimed": "kaifulee"
+  },
+  "游民星空": {
+    "errorMsg": "<title>提示信息 - 游民星空论坛",
+    "errorType": "message",
+    "request_method": "GET",
+    "url": "https://bbs.gamersky.com/home.php?mod=space&username={}",
+    "urlMain": "https://bbs.gamersky.com/",
+    "username_claimed": "admin"
+  },
+  "语雀": {
+    "errorType": "status_code",
+    "request_method": "GET",
+    "url": "https://www.yuque.com/{}",
+    "urlMain": "https://www.yuque.com/",
+    "username_claimed": "yuque"
+  }
+}
